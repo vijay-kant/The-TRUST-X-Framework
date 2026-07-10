@@ -69,59 +69,6 @@ def generate_confidence(accuracy):
 # -------------------------------
 # 3. Generate trial‑level data
 # -------------------------------
-data_rows = []
-user_id = 0
-
-for cond, n in zip(conditions, condition_counts):
-    for _ in range(n):
-        user_id += 1
-        # User‑specific bias
-        user_bias = np.random.normal(0, 0.3)
-        # Historical correctness buffer (last 5 trials, initial neutral)
-        history = np.array([0.5] * 5)
-
-        for trial in range(1, n_trials + 1):
-            # AI accuracy and confidence
-            ai_acc = np.random.uniform(0.55, 0.95)
-            ai_conf = generate_confidence(ai_acc)
-            ai_correct = 1 if np.random.rand() < ai_acc else 0
-
-            # Compute trust probability (logistic model)
-            hist_score = np.mean(history[-5:])
-            logit = (condition_effect[cond] +
-                     confidence_coef * ai_conf +
-                     history_coef * hist_score +
-                     user_bias +
-                     np.random.normal(0, noise_scale))
-            trust_prob = sigmoid(logit)
-            user_follows = 1 if np.random.rand() < trust_prob else 0
-
-            # Over‑trust / under‑trust
-            over_trust = 1 if (user_follows == 1 and ai_correct == 0) else 0
-            under_trust = 1 if (user_follows == 0 and ai_correct == 1) else 0
-
-            # Decision time (normal distribution around condition mean)
-            dt = np.random.normal(decision_time_means[cond], decision_time_sd)
-            dt = max(3.0, dt)   # clamp to reasonable lower bound
-
-            # Disclosure request (binary, only VR conditions have non‑zero probability)
-            if cond in ['Lite', 'Full']:
-                disclosure = 1 if np.random.rand() < disclosure_prob[cond] else 0
-            else:
-                disclosure = np.nan
-
-            # Store row
-            data_rows.append([user_id, cond, trial, ai_acc, ai_conf, ai_correct,
-                              user_follows, over_trust, under_trust, dt, disclosure])
-
-            # Update history with current correctness
-            history = np.append(history, ai_correct)[-5:]
-
-# Convert to DataFrame
-columns = ['user_id', 'condition', 'trial', 'ai_accuracy', 'ai_confidence',
-           'ai_correct', 'user_follows', 'over_trust', 'under_trust',
-           'decision_time', 'disclosure_request']
-df_trial = pd.DataFrame(data_rows, columns=columns)
 
 # -------------------------------
 # 4. Aggregate per user
